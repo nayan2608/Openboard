@@ -1,31 +1,41 @@
-const express=require("express");  // access
-const socket=require("socket.io");
+const express = require("express");
+const http = require("http");
+const cors = require("cors");
+const socketIo = require("socket.io");
 
-const app=express();  // initialized and server ready
+const app = express(); // initialized and server ready
 
 app.use(express.static("public"));
 
-let port=process.env.PORT || 5000;
-let server=app.listen(port,()=>{
-    console.log("listen port 5000");
-})
+const server = http.createServer(app); // wrap express in http server
 
-let io=socket(server);
+app.use(cors());
 
-io.on("connection",(socket)=>{
-    console.log("made socket connection");
+const port = process.env.PORT || 5000;
+server.listen(port, () => {
+    console.log(`Listening on port ${port}`);
+});
+  
 
-    // received
-    socket.on("beginpath", (data) => {
-        // now transfer to all connected computer
-        io.sockets.emit("beginpath", data);
-    })
+const io = socketIo(server, {
+    cors: {
+      origin: "http://localhost:3000", // or "*" for all, but not recommended in prod
+      methods: ["GET", "POST"],
+    },
+});
 
-    socket.on("drawstroke", (data) => {
-        io.sockets.emit("drawstroke", data);
-    })
+const CANVAS_EVENTS = ["beginpath", "drawstroke", "undoredo"];
 
-    socket.on("undoredo", (data) => {
-        io.sockets.emit("undoredo", data);
-    })
-})
+io.on("connection", (socket) => {
+    console.log("Socket connected");
+
+    for (const event of CANVAS_EVENTS) {
+        socket.on(event, (data) => {
+            socket.broadcast.emit(event, data);
+        });
+    }
+
+    socket.on("disconnect", () => {
+        console.log("Socket disconnected: ", socket.id);
+    });
+});
