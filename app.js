@@ -11,7 +11,7 @@ const server = http.createServer(app); // wrap express in http server
 
 app.use(cors());
 
-const port = process.env.PORT || 5000;
+const port = process.env.PORT || 3000;
 server.listen(port, () => {
     console.log(`Listening on port ${port}`);
 });
