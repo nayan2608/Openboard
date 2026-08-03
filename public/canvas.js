@@ -1,163 +1,166 @@
+const canvas = document.querySelector("canvas");
+const tool = canvas.getContext("2d");
 
-let canvas=document.querySelector("canvas");
-canvas.width=window.innerWidth;
-canvas.height=window.innerHeight;
-let pencilcolor=document.querySelectorAll(".pencil-color");
-let pencilwidthelement=document.querySelector(".pencil-width");
-let eraserwidthelement=document.querySelector(".eraser-width");
-let download=document.querySelector(".download");
-let redo=document.querySelector(".redo");
-let undo=document.querySelector(".undo");
-let mousedown=false;
+canvas.width = window.innerWidth;
+canvas.height = window.innerHeight;
 
-let tool=canvas.getContext("2d");
+const pencilColors = document.querySelectorAll(".pencil-color");
+const pencilWidthElement = document.querySelector(".pencil-width");
+const eraserWidthElement = document.querySelector(".eraser-width");
+const downloadBtn = document.querySelector(".download");
+const redoBtn = document.querySelector(".redo");
+const undoBtn = document.querySelector(".undo");
 
-let pencolor="red";
-let erasercolor="white";
-let penwidth=pencilwidthelement.value;
-let erasewidth=eraserwidthelement.value;
+let mousedown = false;
 
-tool.strokeStyle=pencolor;
-tool.lineWidth=penwidth;
+let pencilColor = "red";
+const eraserColor = "white";
 
-let undoredotracker=[];
-let track=0;
+let penWidth = Number(pencilWidthElement.value);
+let eraserWidth = Number(eraserWidthElement.value);
 
-canvas.addEventListener("mousedown",(e)=>{
-    mousedown=true;
+tool.strokeStyle = pencilColor;
+tool.lineWidth = penWidth;
+// tool.lineCap = "round";
+// tool.lineJoin = "round";
 
+let undoRedoTracker = [];
+let track = 0;
+
+canvas.addEventListener("mousedown", (e) => {
+  mousedown = true;
+
+  let data = {
+    x: e.clientX,
+    y: e.clientY,
+  };
+
+  // beginPath(data);
+  socket.emit("beginPath", data);
+});
+
+canvas.addEventListener("mousemove", (e) => {
+  if (mousedown) {
     let data = {
-        x: e.clientX,
-        y: e.clientY
-    }
-    // send data to server
-    //beginpath(data);
-    socket.emit("beginpath",data);
-})
+      x: e.clientX,
+      y: e.clientY,
+      color: eraserFlag ? eraserColor : pencilColor,
+      width: eraserFlag ? eraserWidth : penWidth,
+    };
 
-canvas.addEventListener("mousemove",(e)=>{
-    if(mousedown){
-        
-        let data = {
-            x: e.clientX,
-            y: e.clientY,
-            color: eraserflag ? erasercolor : pencolor,
-            width: eraserflag ? erasewidth : penwidth
-        }
-        socket.emit("drawstroke",data);
-       // drawstroke(data);
-    }
-})
+    // drawStroke(data);
+    socket.emit("drawStroke", data);
+  }
+});
 
-canvas.addEventListener("mouseup",(e)=>{
-    mousedown=false;
+canvas.addEventListener("mouseup", (e) => {
+  mousedown = false;
 
-    let url=canvas.toDataURL();
-    undoredotracker.push(url);
-    track=undoredotracker.length-1;
-})
+  const url = canvas.toDataURL();
+  undoRedoTracker.push(url);
+  track = undoRedoTracker.length - 1;
+});
 
-function beginpath(strokeobject){
-    tool.beginPath();
-    tool.moveTo(strokeobject.x,strokeobject.y);
+redoBtn.addEventListener("click", (e) => {
+  if (track < undoRedoTracker.length - 1) {
+    track++;
+  }
+
+  let trackObj = {
+    trackValue: track,
+    undoRedoTracker,
+  };
+
+  // undoRedoCanvas(trackObj);
+  socket.emit("undoRedo", trackObj);
+});
+
+undoBtn.addEventListener("click", (e) => {
+  if (track > 0) {
+    track--;
+  }
+
+  let trackObj = {
+    trackValue: track,
+    undoRedoTracker,
+  };
+
+  // undoRedoCanvas(trackObj);
+  socket.emit("undoRedo", trackObj);
+});
+
+function undoRedoCanvas(trackObj) {
+  track = trackObj.trackValue;
+  undoRedoTracker = trackObj.undoRedoTracker;
+
+  const url = undoRedoTracker[track];
+  if (!url) return;
+  const img = new Image();
+  img.src = url;
+
+  img.onload = (e) => {
+    tool.clearRect(0, 0, canvas.width, canvas.height);
+    tool.drawImage(img, 0, 0, canvas.width, canvas.height);
+  };
 }
 
-function drawstroke(strokeobject){
-    tool.strokeStyle=strokeobject.color;
-    tool.lineWidth=strokeobject.width;
-    tool.lineTo(strokeobject.x,strokeobject.y);
-    tool.stroke();
+function beginPath(strokeObject) {
+  tool.beginPath();
+  tool.moveTo(strokeObject.x, strokeObject.y);
 }
 
-redo.addEventListener("click",(e)=>{
-    if(track < undoredotracker.length-1){track++;}
-
-    let trackobj = {  
-        trackvalue: track,
-        undoredotracker
-    }
-
-    socket.emit("undoredo",trackobj);
-    // undoredocanvas(data);
-})
-
-undo.addEventListener("click",(e)=>{
-
-    if(track > 0){
-        track--;
-    }
-
-    let trackobj = {
-        trackvalue: track,
-        undoredotracker
-    }
-    
-    socket.emit("undoredo",trackobj);
-    // undoredocanvas(data);
-})
-
-function undoredocanvas(trackobj){
-
-    track=trackobj.trackvalue;
-    undoredotracker=trackobj.undoredotracker;
-    
-    let url=undoredotracker[track];
-    let img=new Image();
-    img.src=url;
-       
-    img.onload = (e) => {
-        tool.clearRect(0,0,canvas.width,canvas.height);
-        tool.drawImage(img,0,0,canvas.width,canvas.height);
-    }
+function drawStroke(strokeObject) {
+  tool.strokeStyle = strokeObject.color;
+  tool.lineWidth = strokeObject.width;
+  tool.lineTo(strokeObject.x, strokeObject.y);
+  tool.stroke();
 }
 
-pencilcolor.forEach((colorelement) => {
-    colorelement.addEventListener("click",(e)=>{
-        let color=colorelement.classList[0];
-        pencolor=color;
-        tool.strokeStyle=pencolor;
-    })
-})
+pencilColors.forEach((color) => {
+  color.addEventListener("click", (e) => {
+    pencilColor = color.classList[0];
+    tool.strokeStyle = pencilColor;
+    // tool.lineWidth = penWidth;
+  });
+});
 
-pencilwidthelement.addEventListener("change",(e)=>{
-    penwidth=pencilwidthelement.value;
-    tool.lineWidth=penwidth;
-})
+pencilWidthElement.addEventListener("change", (e) => {
+  penWidth = pencilWidthElement.value;
+  tool.lineWidth = penWidth;
+});
 
-eraserwidthelement.addEventListener("change",(e)=>{
-    erasewidth=eraserwidthelement.value;
-    tool.lineWidth=erasewidth;
-})
+eraserWidthElement.addEventListener("change", (e) => {
+  eraserWidth = eraserWidthElement.value;
+  console.log("eraserWidth changed to: ", eraserWidth);
+  tool.lineWidth = eraserWidth;
+});
 
-eraser.addEventListener("click",(e)=>{
-    if(eraserflag){
-        tool.strokeStyle=erasercolor;
-        tool.lineWidth=erasewidth;
-    }
-    else{
-       tool.strokeStyle=pencolor;
-       tool.lineWidth=penwidth;
-    }
-})
+eraser.addEventListener("click", (e) => {
+  if (eraserFlag) {
+    tool.strokeStyle = eraserColor;
+    tool.lineWidth = eraserWidth;
+  } else {
+    tool.strokeStyle = pencilColor;
+    tool.lineWidth = penWidth;
+  }
+});
 
-download.addEventListener("click",(e)=>{
+downloadBtn.addEventListener("click", (e) => {
+  const url = canvas.toDataURL();
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = "board.jpg";
+  a.click();
+});
 
-    let url=canvas.toDataURL();
-    let a=document.createElement("a");
-    a.href=url;
-    a.download="board.jpg";
-    a.click();
-})
+socket.on("beginPath", (data) => {
+  beginPath(data);
+});
 
-socket.on("beginpath", (data) => {
-    beginpath(data);
-})
+socket.on("drawStroke", (data) => {
+  drawStroke(data);
+});
 
-socket.on("drawstroke", (data) => {
-    drawstroke(data);
-})
-
-socket.on("undoredo", (data) => {
-    undoredocanvas(data);
-})
-
+socket.on("undoRedo", (data) => {
+  undoRedoCanvas(data);
+});
